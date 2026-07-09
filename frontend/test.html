@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Productivity App - Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .container {
+            background: #f5f5f5;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        button {
+            margin: 5px;
+            padding: 10px 20px;
+            background: #6C63FF;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #5A52D5;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow: auto;
+        }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Productivity AI - API Test</h1>
+        <p>Test your backend API endpoints</p>
+        
+        <div style="margin: 20px 0;">
+            <button onclick="testHealth()">🏥 Health Check</button>
+            <button onclick="testRoot()">📋 Root</button>
+            <button onclick="testSignup()">📝 Sign Up</button>
+            <button onclick="testLogin()">🔐 Login</button>
+            <button onclick="testTasks()">📋 Get Tasks</button>
+            <button onclick="clearResult()">Clear</button>
+        </div>
+        
+        <h3>Response:</h3>
+        <div id="result">Click a button to test the API...</div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5000';
+
+        function displayResult(data, isError = false) {
+            const result = document.getElementById('result');
+            const json = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+            result.innerHTML = `<span class="${isError ? 'error' : 'success'}">${json}</span>`;
+        }
+
+        function clearResult() {
+            document.getElementById('result').innerHTML = 'Ready to test...';
+        }
+
+        async function testRoot() {
+            try {
+                const response = await fetch(`${API_URL}/`);
+                const data = await response.json();
+                displayResult(data);
+            } catch (error) {
+                displayResult(`Error: ${error.message}`, true);
+            }
+        }
+
+        async function testHealth() {
+            try {
+                const response = await fetch(`${API_URL}/api/health`);
+                const data = await response.json();
+                displayResult(data);
+            } catch (error) {
+                displayResult(`Error: ${error.message}`, true);
+            }
+        }
+
+        async function testSignup() {
+            try {
+                const response = await fetch(`${API_URL}/api/signup`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: 'testuser_' + Date.now(),
+                        email: `test_${Date.now()}@example.com`,
+                        password: 'password123'
+                    })
+                });
+                const data = await response.json();
+                displayResult(data);
+            } catch (error) {
+                displayResult(`Error: ${error.message}`, true);
+            }
+        }
+
+        async function testLogin() {
+            try {
+                // Try with a test user
+                const response = await fetch(`${API_URL}/api/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'test@example.com',
+                        password: 'password123'
+                    })
+                });
+                const data = await response.json();
+                displayResult(data);
+                
+                // If successful, save token
+                if (data.access_token) {
+                    localStorage.setItem('access_token', data.access_token);
+                }
+            } catch (error) {
+                displayResult(`Error: ${error.message}`, true);
+            }
+        }
+
+        async function testTasks() {
+            try {
+                const token = localStorage.getItem('access_token');
+                if (!token) {
+                    displayResult('Please login first to get a token', true);
+                    return;
+                }
+
+                const response = await fetch(`${API_URL}/api/tasks`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                const data = await response.json();
+                displayResult(data);
+            } catch (error) {
+                displayResult(`Error: ${error.message}`, true);
+            }
+        }
+
+        // Auto-run health check on load
+        window.onload = function() {
+            testHealth();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Complete Test</title>
+    <style>
+        body { font-family: Arial; padding: 20px; max-width: 800px; margin: 0 auto; background: #f5f5f5; }
+        .container { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        button { padding: 10px 20px; margin: 5px; background: #6C63FF; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #5A52D5; }
+        button.danger { background: #f44336; }
+        button.danger:hover { background: #d32f2f; }
+        button.success { background: #4CAF50; }
+        button.success:hover { background: #388E3C; }
+        pre { background: #f5f5f5; padding: 15px; border-radius: 5px; overflow: auto; max-height: 400px; }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+        input { display: block; width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .status.good { background: #d4edda; color: #155724; }
+        .status.bad { background: #f8d7da; color: #721c24; }
+        .status.info { background: #d1ecf1; color: #0c5460; }
+        .flex { display: flex; gap: 10px; flex-wrap: wrap; }
+        .token-display { background: #e8e8e8; padding: 10px; border-radius: 5px; word-break: break-all; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Complete API Test</h1>
+        
+        <div id="status" class="status info">Ready to test...</div>
+        
+        <div class="flex">
+            <button onclick="clearStorage()" class="danger">Clear Storage</button>
+            <button onclick="testHealth()" class="success">Health Check</button>
+            <button onclick="testSignup()">Sign Up</button>
+            <button onclick="testLogin()">Login</button>
+            <button onclick="testVerify()">Verify Token</button>
+            <button onclick="testProfile()">Get Profile</button>
+            <button onclick="testUpdateProfile()">Update Profile</button>
+            <button onclick="testChat()">Test Chat</button>
+            <button onclick="testTasks()">Get Tasks</button>
+        </div>
+        
+        <h3>Current Token:</h3>
+        <div id="tokenDisplay" class="token-display">No token</div>
+        
+        <h3>Response:</h3>
+        <pre id="result">Click a button to test...</pre>
+    </div>
+
+    <script>
+        let token = null;
+        let userId = null;
+        const API_URL = 'http://localhost:5000';
+
+        function log(message, type = 'info') {
+            const result = document.getElementById('result');
+            const colors = {
+                success: 'green',
+                error: 'red',
+                info: 'blue'
+            };
+            const color = colors[type] || 'black';
+            result.innerHTML += `<div style="color: ${color}; margin: 5px 0;">${message}</div>`;
+            result.scrollTop = result.scrollHeight;
+        }
+
+        function setStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+
+        function clearResult() {
+            document.getElementById('result').innerHTML = '';
+        }
+
+        function updateTokenDisplay() {
+            const display = document.getElementById('tokenDisplay');
+            if (token) {
+                display.textContent = token.substring(0, 50) + '...' + token.substring(token.length - 20);
+                display.style.color = 'green';
+            } else {
+                display.textContent = 'No token';
+                display.style.color = 'red';
+            }
+        }
+
+        function clearStorage() {
+            localStorage.clear();
+            sessionStorage.clear();
+            token = null;
+            userId = null;
+            updateTokenDisplay();
+            setStatus('Storage cleared!', 'info');
+            log('Storage cleared successfully!', 'success');
+            document.getElementById('result').innerHTML = '';
+        }
+
+        async function testHealth() {
+            clearResult();
+            try {
+                const response = await fetch(`${API_URL}/api/health`);
+                const data = await response.json();
+                log(`Health Check: ${JSON.stringify(data, null, 2)}`, 'success');
+                setStatus('Health check passed!', 'good');
+            } catch (error) {
+                log(`Error: ${error.message}`, 'error');
+                setStatus('Health check failed!', 'bad');
+            }
+        }
+
+        async function testSignup() {
+            clearResult();
+            const username = 'test_' + Date.now();
+            const email = `test_${Date.now()}@example.com`;
+            
+            try {
+                log(`Signing up with: ${username}, ${email}`);
+                const response = await fetch(`${API_URL}/api/signup`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: username,
+                        email: email,
+                        password: 'password123'
+                    })
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    token = data.access_token;
+                    userId = data.user.id;
+                    localStorage.setItem('token', token);
+                    localStorage.setItem('userId', userId);
+                    updateTokenDisplay();
+                    log(`Signup successful! User ID: ${userId}`, 'success');
+                    log(`Token: ${token.substring(0, 30)}...`, 'info');
+                    setStatus('Signup successful!', 'good');
+                } else {
+                    log(`Signup failed: ${JSON.stringify(data)}`, 'error');
+                    setStatus('Signup failed!', 'bad');
+                }
+            } catch (error) {
+                log(`Error: ${error.message}`, 'error');
+                setStatus('Signup error!', 'bad');
+            }
+        }
+
+        async function testLogin() {
+            clearResult();
+            // Try with the test user first
+            const testUsers = [
+                { email: 'test@example.com', password: 'password123' },
+                { email: `test_${Date.now() - 5000}@example.com`, password: 'password123' }
+            ];
+            
+            try {
+                // Try each test user
+                for (const user of testUsers) {
+                    log(`Trying login with: ${user.email}`);
+                    const response = await fetch(`${API_URL}/api/login`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(user)
+                    });
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        token = data.access_token;
+                        userId = data.user.id;
+                        localStorage.setItem('token', token);
+                        localStorage.setItem('userId', userId);
+                        updateTokenDisplay();
+                        log(`Login successful! User: ${data.user.username} (ID: ${userId})`, 'success');
+                        log(`Token: ${token.substring(0, 30)}...`, 'info');
+                        setStatus('Login successful!', 'good');
+                        return;
+                    }
+                }
+                
+                // If no login worked, ask user to signup first
+                log('No test user found. Please click "Sign Up" first.', 'error');
+                setStatus('Please sign up first!', 'bad');
+            } catch (error) {
+                log(`Error: ${error.message}`, 'error');
+                setStatus('Login error!', 'bad');
+            }
+        }
+
+        async function testVerify() {
+            clearResult();
+            const savedToken = localStorage.getItem('token') || token;
+            
+            if (!savedToken) {
+                log('No token found. Please login first.', 'error');
+                setStatus('No token! Please login.', 'bad');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/api/verify-token`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${savedToken}`
+                    }
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log(`Token valid! User ID: ${data.user_id}`, 'success');
+                    setStatus('Token is valid!', 'good');
+                } else {
+                    log(`Token invalid: ${JSON.stringify(data)}`, 'error');
+                    setStatus('Token is invalid!', 'bad');
+                    // Clear invalid token
+                    localStorage.removeItem('token');
+                    token = null;
+                    updateTokenDisplay();
+                }
+            } catch (error) {
+                log(`Error: ${error.message}`, 'error');
+                setStatus('Verification error!', 'bad');
+            }
+        }
+
+        async function testProfile() {
+            clearResult();
+            const savedToken = localStorage.getItem('token') || token;
+            
+            if (!savedToken) {
+                log('No token found. Please login first.', 'error');
+                setStatus('No token! Please login.', 'bad');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/api/profile`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${savedToken}`
+                    }
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log(`Profile: ${JSON.stringify(data, null, 2)}`, 'success');
+                    setStatus('Profile fetched!', 'good');
+                } else {
+                    log(`Failed: ${JSON.stringify(data)}`, 'error');
+                    setStatus('Profile fetch failed!', 'bad');
+                }
+            } catch (error) {
+                log(`Error: ${error.message}`, 'error');
+                setStatus('Profile error!', 'bad');
+            }
+        }
+
+        async function testUpdateProfile() {
+            clearResult();
+            const savedToken = localStorage.getItem('token') || token;
+            
+            if (!savedToken) {
+                log('No token found. Please login first.', 'error');
+                setStatus('No token! Please login.', 'bad');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/api/profile`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${savedToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        full_name: 'John Doe',
+                        bio: 'I am a developer testing the API',
+                        interests: ['coding', 'testing', 'ai']
+                    })
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log(`Profile updated: ${JSON.stringify(data, null, 2)}`, 'success');
+                    setStatus('Profile updated!', 'good');
+                } else {
+                    log(`Failed: ${JSON.stringify(data)}`, 'error');
+                    setStatus('Profile update failed!', 'bad');
+                }
+            } catch (error) {
+                log(`Error: ${error.message}`, 'error');
+                setStatus('Update error!', 'bad');
+            }
+        }
+
+        async function testChat() {
+            clearResult();
+            const savedToken = localStorage.getItem('token') || token;
+            
+            if (!savedToken) {
+                log('No token found. Please login first.', 'error');
+                setStatus('No token! Please login.', 'bad');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/api/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${savedToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        message: 'How can I be more productive?'
+                    })
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log(`Chat response: ${data.response}`, 'success');
+                    setStatus('Chat worked!', 'good');
+                } else {
+                    log(`Failed: ${JSON.stringify(data)}`, 'error');
+                    setStatus('Chat failed!', 'bad');
+                }
+            } catch (error) {
+                log(`Error: ${error.message}`, 'error');
+                setStatus('Chat error!', 'bad');
+            }
+        }
+
+        async function testTasks() {
+            clearResult();
+            const savedToken = localStorage.getItem('token') || token;
+            
+            if (!savedToken) {
+                log('No token found. Please login first.', 'error');
+                setStatus('No token! Please login.', 'bad');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/api/tasks`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${savedToken}`
+                    }
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log(`Tasks: ${JSON.stringify(data, null, 2)}`, 'success');
+                    setStatus('Tasks fetched!', 'good');
+                } else {
+                    log(`Failed: ${JSON.stringify(data)}`, 'error');
+                    setStatus('Tasks fetch failed!', 'bad');
+                }
+            } catch (error) {
+                log(`Error: ${error.message}`, 'error');
+                setStatus('Tasks error!', 'bad');
+            }
+        }
+
+        // Check for saved token on load
+        window.onload = function() {
+            const savedToken = localStorage.getItem('token');
+            const savedUserId = localStorage.getItem('userId');
+            
+            if (savedToken) {
+                token = savedToken;
+                userId = savedUserId;
+                updateTokenDisplay();
+                setStatus('Token found in storage', 'info');
+                log('Token loaded from localStorage', 'info');
+                // Auto-verify
+                testVerify();
+            } else {
+                setStatus('No token found. Please sign up or login.', 'info');
+            }
+        };
+    </script>
+</body>
+</html>
